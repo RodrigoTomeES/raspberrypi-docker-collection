@@ -1,0 +1,28 @@
+# https://hub.docker.com/r/tailscale/tailscale
+# Tailscale subnet router for the home LAN (backup remote access).
+# Env (Portainer): TAILSCALE_CONFIG=/home/rotome/tailscale
+
+version: "3.9"
+services:
+  tailscale:
+    image: tailscale/tailscale:stable
+    container_name: tailscale
+    hostname: pi-tailscale
+    network_mode: host
+    cap_add:
+      - NET_ADMIN
+      - NET_RAW
+    devices:
+      - /dev/net/tun:/dev/net/tun
+    environment:
+      - TS_STATE_DIR=/var/lib/tailscale
+      - TS_USERSPACE=false
+      - TS_ROUTES=192.168.1.0/24
+      - TS_EXTRA_ARGS=--accept-dns=false
+      # Docker on the Pi uses iptables-nft and sets FORWARD to DROP. Force the
+      # same backend so Tailscale's forward rules land in Docker's chain
+      # (auto-detection picked iptables-legacy and subnet routing was dropped).
+      - TS_DEBUG_FIREWALL_MODE=nftables
+    volumes:
+      - ${TAILSCALE_CONFIG}:/var/lib/tailscale
+    restart: unless-stopped
