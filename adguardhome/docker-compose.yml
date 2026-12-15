@@ -1,0 +1,44 @@
+# https://hub.docker.com/r/adguard/adguardhome
+# https://github.com/bakito/adguardhome-sync
+# Secondary AdGuard Home for the LAN, kept in sync with the primary one.
+# Env (Portainer):
+#   ADGUARD_CONFIG=/home/rotome/adguardhome
+#   ADGUARD_ORIGIN_URL=http://<primary AdGuard IP>
+#   ADGUARD_ORIGIN_USERNAME / ADGUARD_ORIGIN_PASSWORD   (primary admin)
+#   ADGUARD_REPLICA_USERNAME / ADGUARD_REPLICA_PASSWORD (this instance's admin)
+
+version: "3.9"
+services:
+  adguardhome:
+    image: adguard/adguardhome:latest
+    container_name: adguardhome
+    # Host network: listens on :53 directly and sees the real client IPs.
+    # First-run wizard on :3000; set the admin web port to 8080 there.
+    network_mode: host
+    volumes:
+      - ${ADGUARD_CONFIG}/work:/opt/adguardhome/work
+      - ${ADGUARD_CONFIG}/conf:/opt/adguardhome/conf
+    restart: unless-stopped
+
+  adguardhome-sync:
+    image: ghcr.io/bakito/adguardhome-sync:latest
+    container_name: adguardhome-sync
+    command: run
+    network_mode: host
+    environment:
+      - ORIGIN_URL=${ADGUARD_ORIGIN_URL}
+      - ORIGIN_USERNAME=${ADGUARD_ORIGIN_USERNAME}
+      - ORIGIN_PASSWORD=${ADGUARD_ORIGIN_PASSWORD}
+      - REPLICA1_URL=http://127.0.0.1:8080
+      - REPLICA1_USERNAME=${ADGUARD_REPLICA_USERNAME}
+      - REPLICA1_PASSWORD=${ADGUARD_REPLICA_PASSWORD}
+      - CRON=*/10 * * * *
+      - RUN_ON_START=true
+      # No sync web UI/API on the host network.
+      - API_PORT=0
+      # The SonicWall is the DHCP server: never copy AdGuard's DHCP settings.
+      - FEATURES_DHCP_SERVER_CONFIG=false
+      - FEATURES_DHCP_STATIC_LEASES=false
+    depends_on:
+      - adguardhome
+    restart: unless-stopped
